@@ -1,0 +1,178 @@
+.Dd November 28, 2026
+.\" pkg-bridge 1.1.0 -- security hardening release
+.Dt PKG-BRIDGE 8
+.Os FreeBSD
+.Sh NAME
+.Nm pkg-bridge
+.Nd convert and install Linux packages and AppImages as FreeBSD packages
+.Sh SYNOPSIS
+.Nm
+.Op Ar options
+.Ar command
+.Op Ar arguments ...
+.Nm
+.Fl Fl appimage
+.Ar file-or-directory
+.Sh DESCRIPTION
+.Nm
+converts foreign packages \(em Debian
+.Pa .deb ,
+RPM
+.Pa .rpm ,
+Alpine
+.Pa .apk ,
+Arch / AUR
+.Pa .pkg.tar.*
+and AppImages \(em into genuine FreeBSD packages and installs them with
+.Xr pkg 8 .
+Everything it installs is a real package:
+.Dq Li pkg info
+lists it,
+.Dq Li pkg delete
+removes it, and dependencies are recorded in the manifest.
+.Pp
+When a package cannot run natively (its payload contains Linux ELF
+binaries or unmappable dependencies),
+.Nm
+falls back to the Linuxulator: the package and its dependency chain are
+fetched from the configured distribution mirror and installed under
+.Pa /compat/linux
+as
+.Dq Li linux- Ns Ar name
+packages.
+Foreign maintainer scripts are never executed.
+.Sh COMMANDS
+.Bl -tag -width ".Fl Fl appimage Ar path"
+.It Ic setup
+Interactive first-run wizard: pick mirrors (with live reachability
+tests), choose the fallback policy, optionally attach to pkg(8) and
+install helper tools.
+.It Ic install Ar file|name ...
+Convert and install foreign package files, AppImages or AppImage
+directories; plain package names are forwarded to pkg(8).
+.It Ic appimage Ar path , Fl Fl appimage Ar path
+Install an AppImage (or an extracted AppDir) as a real package.
+The payload is extracted, every ELF is checked for missing libraries,
+and a launcher, .desktop entry and icon are generated.
+.It Ic aur Ar name ...
+Look the package up on the AUR RPC API, download the source snapshot,
+verify checksums, run the PKGBUILD with bash and install the result.
+.It Ic convert Op Fl o Ar dir Ar file ...
+Convert without installing; write the resulting
+.Pa .pkg
+files to
+.Ar dir
+(default: current directory).
+.It Ic mirror Op Ic set Ar key Ar url | Ic test
+Show, change or test the configured mirrors
+.Po keys:
+freebsd, debian, debian_suite, fedora, fedora_release, alpine,
+alpine_repository, arch, aur
+.Pc .
+.It Ic attach | detach
+Install or remove the pkg(8) shim that teaches
+.Dq Li pkg
+the
+.Fl Fl appimage
+flag and foreign-file installs.
+The original pkg binary is backed up and everything unrecognized is
+passed through to it unchanged.
+.It Ic doctor Op Fl Fl net
+Environment diagnostics; with
+.Fl Fl net
+the mirrors are probed too.
+.It Ic list
+List packages installed through pkg-bridge (origin prefix
+.Pa pkg-bridge/ ) .
+.It Ic clean
+Remove staging directories and download caches.
+.It Ic selftest
+Internal consistency checks (SHA-256, JSON, dependency tables, ELF
+parsing, configuration round-trip).
+.It Ar anything-else
+Forwarded verbatim to pkg(8).
+.El
+.Sh OPTIONS
+.Bl -tag -width "-Fl Fl skip-checksums"
+.It Fl y , Fl Fl yes
+Assume yes at prompts.
+.It Fl n , Fl Fl dry-run
+Show what would happen; install nothing.
+.It Fl v , Fl Fl verbose
+More output; repeatable.
+.It Fl Fl linux
+Force the Linuxulator fallback.
+.It Fl Fl native
+Forbid the Linuxulator fallback.
+.It Fl Fl name Ar NAME
+Override the resulting package name.
+.It Fl Fl keep
+Keep staging directories for inspection.
+.It Fl Fl skip-checksums
+Do not verify AUR source checksums.
+.It Fl Fl conf Ar FILE
+Use this configuration file.
+.It Fl o Ar DIR
+Output directory for
+.Ic convert .
+.El
+.Sh THE PK SHIM
+After
+.Ic attach
+(as root),
+.Dq Li pkg --appimage Ar path
+and
+.Dq Li pkg install Ar ./foreign.deb
+are handled by pkg-bridge, while every other invocation is exec'd
+through to the backed-up real pkg(8) at
+.Pa /usr/local/sbin/pkg.real .
+A
+.Dq Li pkg upgrade
+of the pkg port itself may overwrite the shim;
+.Ic doctor
+detects this and re-running
+.Ic attach
+restores it.
+.Sh FILES
+.Bl -tag -width "/usr/local/etc/pkg-bridge.conf.sample"
+.It Pa /usr/local/etc/pkg-bridge.conf
+Configuration (created by
+.Ic setup ) .
+.It Pa /var/tmp/pkg-bridge
+Staging area.
+.It Pa /var/cache/pkg-bridge
+Download cache (repository indexes, dependency packages, AppImages).
+.It Pa /compat/linux
+Prefix used for Linuxulator installs.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bl -tag -width 0n
+.It Dl pkg-bridge install ./hello_1.2-3_amd64.deb
+Convert and install a Debian package.
+.It Dl pkg-bridge --appimage ~/Downloads/MyApp.AppImage
+Install an AppImage as the package
+.Dq Li appimage-myapp .
+.It Dl pkg-bridge aur google-chrome
+Build and install from the AUR.
+.It Dl pkg-bridge convert -o /tmp/out ./thing.rpm
+Convert without installing.
+.El
+.Sh SEE ALSO
+.Xr pkg 8 ,
+.Xr pkg-create 8 ,
+.Xr sysctl 8 ,
+.Xr linux 4
+.Sh AUTHORS
+pkg-bridge was written for FreeBSD systems that occasionally need one
+package from another world.
+.Sh BUGS
+.Pp
+Converted Linux binaries still require the Linuxulator; only script and
+data packages run natively.
+.Pp
+AUR packages depending on Arch-specific tooling may fail to build.
+.Pp
+Only the Fedora release repository (not updates) is consulted for RPM
+dependency chains.

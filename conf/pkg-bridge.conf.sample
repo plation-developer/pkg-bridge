@@ -1,0 +1,53 @@
+# pkg-bridge configuration file
+#
+# Copy to /usr/local/etc/pkg-bridge.conf (or let 'pkg-bridge setup' write
+# it for you) and adjust to taste.  All keys are optional; defaults are
+# shown below.
+
+[mirrors]
+# FreeBSD package repository (branch is substituted by setup)
+freebsd          = pkg+https://pkg.freebsd.org/${ABI}/quarterly
+freebsd_branch   = quarterly
+
+# Debian -- used to fetch Linux-compat dependencies for .deb conversion
+# and for the Linuxulator fallback chain.
+debian           = https://deb.debian.org/debian
+debian_suite     = bookworm
+
+# Fedora -- used for .rpm dependency chains
+fedora           = https://download.fedoraproject.org/pub/fedora/linux
+fedora_release   = 41
+
+# Alpine -- used for .apk dependency chains
+alpine           = https://dl-cdn.alpinelinux.org/alpine
+alpine_repository = v3.21/main
+
+# Arch -- mirror used for AUR build dependencies; the AUR itself is fixed
+arch             = https://geo.mirror.pkgbuild.com
+aur              = https://aur.archlinux.org
+
+[options]
+# install prefix for natively converted packages
+prefix           = /usr/local
+
+# working directories
+stage_dir        = /var/tmp/pkg-bridge
+cache_dir        = /var/cache/pkg-bridge
+
+# prefix for Linuxulator (fallback) installs
+compat_dir       = /compat/linux
+
+# what to do when native conversion is impossible:
+#   ask    - prompt (default)
+#   always - go straight to the Linuxulator
+#   never  - fail instead
+fallback         = ask
+
+# the Linux base used by the fallback
+linux_base        = linux_base-c7
+linux_base_origin = emulators/linux_base-c7
+
+# pkg(8) shim management (see 'pkg-bridge attach')
+shim_path        = /usr/local/sbin/pkg
+pkg_real         = /usr/local/sbin/pkg.real
+attached         = 0
